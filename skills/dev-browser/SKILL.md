@@ -128,6 +128,7 @@ await client.disconnect(); // Disconnect (pages persist)
 
 // ARIA Snapshot methods
 const snapshot = await client.getAISnapshot("name"); // Get accessibility tree
+const snapshot = await client.getAISnapshot("name", { maxLength: 20000 }); // Limit to 20 000 chars
 const element = await client.selectSnapshotRef("name", "e5"); // Get element by ref
 ```
 
@@ -169,6 +170,15 @@ Use `getAISnapshot()` to discover page elements. Returns YAML-formatted accessib
 - contentinfo:
   - textbox [ref=e10]
     - /placeholder: "Search"
+```
+
+**Large pages**: Pass `maxLength` to cap the snapshot size and avoid using too much
+context window.  When the limit is reached the output is truncated at a line
+boundary and a `# ... N more lines omitted` notice is appended.
+
+```typescript
+// Limit snapshot to ~20 000 characters (≈5 000 tokens)
+const snapshot = await client.getAISnapshot("page", { maxLength: 20000 });
 ```
 
 **Interpreting refs:**

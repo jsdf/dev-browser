@@ -7,6 +7,7 @@ import type {
   ViewportSize,
 } from "./types";
 import { getSnapshotScript } from "./snapshot/browser-script";
+import { truncateSnapshot } from "./snapshot/truncate";
 
 /**
  * Options for waiting for page load
@@ -231,8 +232,15 @@ export interface DevBrowserClient {
    * Get AI-friendly ARIA snapshot for a page.
    * Returns YAML format with refs like [ref=e1], [ref=e2].
    * Refs are stored on window.__devBrowserRefs for cross-connection persistence.
+   *
+   * @param name - Page name
+   * @param options - Optional settings
+   * @param options.maxLength - Maximum character length of the returned snapshot.
+   *   When exceeded the snapshot is truncated at a line boundary and a notice is
+   *   appended showing how many lines were omitted.  Useful for keeping LLM
+   *   context-window usage under control on large pages.
    */
-  getAISnapshot: (name: string) => Promise<string>;
+  getAISnapshot: (name: string, options?: { maxLength?: number }) => Promise<string>;
   /**
    * Get an element handle by its ref from the last getAISnapshot call.
    * Refs persist across Playwright connections.
@@ -401,7 +409,7 @@ export async function connect(serverUrl = "http://localhost:9222"): Promise<DevB
       }
     },
 
-    async getAISnapshot(name: string): Promise<string> {
+    async getAISnapshot(name: string, options?: { maxLength?: number }): Promise<string> {
       // Get the page
       const page = await getPage(name);
 
@@ -418,6 +426,12 @@ export async function connect(serverUrl = "http://localhost:9222"): Promise<DevB
         }
         return w.__devBrowser_getAISnapshot();
       }, snapshotScript);
+
+      // Truncate at a line boundary when the caller requests a size limit
+      const { maxLength } = options ?? {};
+      if (maxLength !== undefined && snapshot.length > maxLength) {
+        return truncateSnapshot(snapshot, maxLength);
+      }
 
       return snapshot;
     },
